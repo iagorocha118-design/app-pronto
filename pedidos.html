@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Pedidos Açaístel</title>
+  <style>
+    :root{--bg:#2d014d;--card:#5f0099;--card2:#6f13ad;--gold:#ffd54a;--green:#10b461;--blue:#3aa1ff;--text:#fff;--muted:#ead9ff;--line:rgba(255,255,255,.14)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#23003d);color:var(--text)}
+    .page{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+    .title{font-size:34px;font-weight:800;margin:0 0 6px}
+    .sub{color:var(--muted);margin-bottom:18px}
+    .card{background:linear-gradient(180deg,var(--card),var(--card2));border-radius:24px;padding:18px;margin-bottom:18px;border:1px solid var(--line)}
+    .grid{display:grid;gap:12px}
+    .form-grid{grid-template-columns:1fr 1fr 1.4fr .8fr .9fr auto}
+    input,select,button{font:inherit;border:none;outline:none}
+    .field,.select{width:100%;background:#fff;color:#2d014d;padding:14px;border-radius:14px}
+    .btn{background:var(--gold);color:#3d1f00;font-weight:700;padding:14px 16px;border-radius:14px;cursor:pointer}
+    .btn.secondary{background:#fff;color:#4b007d}
+    .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .metric{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:18px;padding:16px}
+    .metric .t{color:var(--muted);font-size:14px;margin-bottom:8px}.metric .v{font-size:32px;font-weight:800}
+    .filters{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;margin-top:12px}
+    .table-head,.row{display:grid;grid-template-columns:1.1fr 1.6fr .7fr .8fr .8fr .9fr 1.2fr;gap:10px;align-items:center}
+    .table-head{padding:14px 16px;color:var(--muted);font-size:13px;font-weight:700;border-bottom:1px solid var(--line)}
+    .row{padding:16px;border-bottom:1px solid var(--line)}
+    .row:last-child{border-bottom:none}
+    .tag{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .pendente{background:rgba(255,255,255,.15);color:#fff}
+    .pago{background:rgba(16,180,97,.18);color:#8dffbe}
+    .preparando{background:rgba(58,161,255,.18);color:#a7d6ff}
+    .entregue{background:rgba(255,213,74,.16);color:#ffe58e}
+    .actions{display:flex;gap:6px;flex-wrap:wrap}
+    .a-btn{padding:9px 10px;border-radius:10px;background:#fff;color:#4b007d;font-weight:700;cursor:pointer}
+    .muted{color:var(--muted)}
+    .empty,.tip{padding:16px;color:var(--muted)}
+    .tip{padding-left:4px}
+    @media (max-width:980px){
+      .form-grid,.filters,.summary{grid-template-columns:1fr 1fr}
+      .table-head{display:none}
+      .row{grid-template-columns:1fr;gap:8px}
+      .row>div{display:flex;justify-content:space-between;gap:8px}
+      .row>div::before{content:attr(data-label);color:var(--muted);font-size:13px;font-weight:700}
+    }
+    @media (max-width:640px){.form-grid,.filters,.summary{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="title">Painel de Pedidos Açaístel</div>
+    <div class="sub">Pedidos online com Firebase, status em tempo real e pronto pra integrar no caixa.</div>
+
+    <div class="card">
+      <div class="grid form-grid">
+        <input id="cliente" class="field" placeholder="Cliente">
+        <input id="telefone" class="field" placeholder="Telefone">
+        <input id="pedido" class="field" placeholder="Pedido">
+        <input id="valor" class="field" type="number" step="0.01" placeholder="Valor">
+        <select id="pagamento" class="select">
+          <option value="Pix">Pix</option>
+          <option value="Dinheiro">Dinheiro</option>
+          <option value="Cartão">Cartão</option>
+        </select>
+        <button id="addBtn" class="btn">Adicionar pedido</button>
+      </div>
+
+      <div class="tip">No segundo pedido, digite o telefone e o nome do cliente será preenchido automaticamente se ele já tiver pedido antes.</div>
+
+      <div class="filters">
+        <input id="searchInput" class="field" placeholder="Buscar por cliente, telefone ou pedido">
+        <select id="statusFilter" class="select">
+          <option value="todos">Todos os status</option>
+          <option value="Pendente">Pendente</option>
+          <option value="Pago">Pago</option>
+          <option value="Preparando">Preparando</option>
+          <option value="Entregue">Entregue</option>
+        </select>
+        <input id="dateFilter" class="field" type="date">
+        <button id="refreshBtn" class="btn secondary">Atualizar</button>
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="metric"><div class="t">Pedidos do dia</div><div id="mTotal" class="v">0</div></div>
+      <div class="metric"><div class="t">Pagos</div><div id="mPago" class="v">0</div></div>
+      <div class="metric"><div class="t">Entregues</div><div id="mEntregue" class="v">0</div></div>
+      <div class="metric"><div class="t">Valor total</div><div id="mValor" class="v">R$ 0,00</div></div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="table-head">
+        <div>Cliente</div><div>Pedido</div><div>Valor</div><div>Pagamento</div><div>Data</div><div>Status</div><div>Ação</div>
+      </div>
+      <div id="lista"></div>
+    </div>
+  </div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBu1hRG2tXqnpZC0aMwADIeHDI4CdOEDCc",
+  authDomain: "raspadinha-atualizada.firebaseapp.com",
+  projectId: "raspadinha-atualizada",
+  storageBucket: "raspadinha-atualizada.firebasestorage.app",
+  messagingSenderId: "287257624054",
+  appId: "1:287257624054:web:79639f835cff59bdb51bd7",
+  measurementId: "G-29CLHSR79B"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const els = {
+  cliente: document.getElementById('cliente'),
+  telefone: document.getElementById('telefone'),
+  pedido: document.getElementById('pedido'),
+  valor: document.getElementById('valor'),
+  pagamento: document.getElementById('pagamento'),
+  addBtn: document.getElementById('addBtn'),
+  searchInput: document.getElementById('searchInput'),
+  statusFilter: document.getElementById('statusFilter'),
+  dateFilter: document.getElementById('dateFilter'),
+  refreshBtn: document.getElementById('refreshBtn'),
+  lista: document.getElementById('lista'),
+  mTotal: document.getElementById('mTotal'),
+  mPago: document.getElementById('mPago'),
+  mEntregue: document.getElementById('mEntregue'),
+  mValor: document.getElementById('mValor'),
+};
+
+let pedidos = [];
+
+function normalizePhone(v){ return String(v||'').replace(/\D/g,''); }
+function br(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function hoje(){ return new Date().toLocaleDateString('pt-BR'); }
+function hora(){ return new Date().toLocaleTimeString('pt-BR'); }
+function toISO(brDate){
+  if(!brDate || !brDate.includes('/')) return '';
+  const [dd,mm,yy]=brDate.split('/');
+  return `${yy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
+}
+function tagClass(status){ return (status || 'pendente').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function esc(t){ return String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'); }
+
+async function carregar(){
+  els.lista.innerHTML = '<div class="empty">Carregando pedidos...</div>';
+  try{
+    const snap = await getDocs(query(collection(db,'pedidos'), orderBy('createdAt','desc')));
+    pedidos = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    render();
+  }catch(e){
+    console.error(e);
+    els.lista.innerHTML = '<div class="empty">Erro ao carregar pedidos. Confira as regras do Firebase.</div>';
+  }
+}
+
+function preencherNomePorTelefone(){
+  const tel = normalizePhone(els.telefone.value);
+  if(tel.length < 10) return;
+  const achado = pedidos.find(p => normalizePhone(p.telefone) === tel && p.cliente);
+  if(achado && !els.cliente.value.trim()){
+    els.cliente.value = achado.cliente;
+  }
+}
+
+function filtrados(){
+  const search = els.searchInput.value.trim().toLowerCase();
+  const st = els.statusFilter.value;
+  const dt = els.dateFilter.value;
+  return pedidos.filter(p => {
+    const sOk = !search || [p.cliente,p.telefone,p.pedido].join(' ').toLowerCase().includes(search);
+    const stOk = st === 'todos' || p.status === st;
+    const dOk = !dt || toISO(p.data) === dt;
+    return sOk && stOk && dOk;
+  });
+}
+
+function render(){
+  const rows = filtrados();
+  const hojeBr = hoje();
+  const diaRows = pedidos.filter(p => p.data === hojeBr);
+  els.mTotal.textContent = diaRows.length;
+  els.mPago.textContent = diaRows.filter(p => p.status === 'Pago').length;
+  els.mEntregue.textContent = diaRows.filter(p => p.status === 'Entregue').length;
+  els.mValor.textContent = br(diaRows.filter(p => p.status === 'Pago' || p.status === 'Entregue').reduce((a,b)=>a+Number(b.valor||0),0));
+
+  if(!rows.length){
+    els.lista.innerHTML = '<div class="empty">Nenhum pedido encontrado.</div>';
+    return;
+  }
+
+  els.lista.innerHTML = rows.map(p => `
+    <div class="row">
+      <div data-label="Cliente"><div><strong>${esc(p.cliente)}</strong><br><span class="muted">${esc(p.telefone||'')}</span></div></div>
+      <div data-label="Pedido"><div>${esc(p.pedido)}</div></div>
+      <div data-label="Valor"><div>${br(p.valor)}</div></div>
+      <div data-label="Pagamento"><div>${esc(p.pagamento||'-')}</div></div>
+      <div data-label="Data"><div>${esc(p.data||'-')}<br><span class="muted">${esc(p.hora||'')}</span></div></div>
+      <div data-label="Status"><div><span class="tag ${tagClass(p.status)}">${esc(p.status||'Pendente')}</span></div></div>
+      <div data-label="Ação">
+        <div class="actions">
+          <button class="a-btn" data-id="${p.id}" data-status="Pago">Pago</button>
+          <button class="a-btn" data-id="${p.id}" data-status="Preparando">Preparando</button>
+          <button class="a-btn" data-id="${p.id}" data-status="Entregue">Entregue</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.a-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await updateDoc(doc(db,'pedidos', btn.dataset.id), { status: btn.dataset.status });
+        const item = pedidos.find(x => x.id === btn.dataset.id);
+        if(item) item.status = btn.dataset.status;
+        render();
+      }catch(e){
+        console.error(e);
+        alert('Não foi possível atualizar o status.');
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+els.telefone.addEventListener('input', preencherNomePorTelefone);
+els.telefone.addEventListener('blur', preencherNomePorTelefone);
+
+els.addBtn.addEventListener('click', async () => {
+  const cliente = els.cliente.value.trim();
+  const telefone = els.telefone.value.trim();
+  const pedido = els.pedido.value.trim();
+  const valor = Number(els.valor.value || 0);
+  const pagamento = els.pagamento.value;
+
+  if(!cliente || !pedido || !valor){
+    alert('Preencha cliente, pedido e valor.');
+    return;
+  }
+
+  els.addBtn.disabled = true;
+  try{
+    await addDoc(collection(db,'pedidos'), {
+      cliente, telefone, pedido, valor, pagamento,
+      status: 'Pendente',
+      data: hoje(),
+      hora: hora(),
+      lancadoCaixa: false,
+      createdAt: serverTimestamp()
+    });
+    els.cliente.value = '';
+    els.telefone.value = '';
+    els.pedido.value = '';
+    els.valor.value = '';
+    await carregar();
+  }catch(e){
+    console.error(e);
+    alert('Não foi possível salvar o pedido.');
+  }finally{
+    els.addBtn.disabled = false;
+  }
+});
+
+[els.searchInput, els.statusFilter, els.dateFilter].forEach(el => {
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+els.refreshBtn.addEventListener('click', carregar);
+
+carregar();
+</script>
+</body>
+</html>
